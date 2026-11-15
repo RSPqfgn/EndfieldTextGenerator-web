@@ -36,15 +36,13 @@
   const previewWrapper = document.getElementById('preview-wrapper');
   const scaleLabel = document.getElementById('scale-label');
   const loadingText = document.getElementById('loading-text');
-  const btnThemeToggle = document.getElementById('btn-theme-toggle');
-  const themeToggleIcon = document.getElementById('theme-toggle-icon');
+  const readoutCanvas = document.getElementById('readout-canvas');
 
   // ---- State ----
   let backgroundImage = null;
   let previewImageCache = null;
   let updateTimer = null;
   let isGenerating = false;
-  let isDarkTheme = true;
 
   // ---- Hidden file input ----
   const fileInput = document.createElement('input');
@@ -55,6 +53,8 @@
 
   // ---- Initialization ----
   async function init() {
+    updateReadouts();
+    syncSliderFill();
     try {
       await loadFonts();
       generatePreview();
@@ -63,16 +63,31 @@
     }
   }
 
-  // ========== Theme Toggle ==========
-  function applyTheme(dark) {
-    isDarkTheme = dark;
-    document.body.className = dark ? 'theme-dark' : 'theme-light';
-    themeToggleIcon.textContent = dark ? '☀️' : '🌙';
-    btnThemeToggle.title = dark ? '切换为浅色主题' : '切换为深色主题';
-    btnThemeToggle.classList.toggle('active', dark);
+  // ========== Readouts ==========
+  // 界面上出现的每个数字都来自这里的状态，不另外编。
+  function updateReadouts() {
+    const w = parseInt(canvasWidth.value, 10) || 0;
+    const h = parseInt(canvasHeight.value, 10) || 0;
+    readoutCanvas.textContent = w + ' × ' + h;
   }
 
-  btnThemeToggle.addEventListener('click', () => applyTheme(!isDarkTheme));
+  // ========== Empty state ==========
+  // 没有主标题就不生成：预览区写一句话，而不是把异常画成一张图。
+  function hasTitle() {
+    return mainText.value.trim().length > 0;
+  }
+
+  function showEmptyState() {
+    previewImageCache = null;
+    previewWrapper.classList.add('is-empty');
+    scaleLabel.textContent = '--';
+    btnSave.disabled = true;
+  }
+
+  function hideEmptyState() {
+    previewWrapper.classList.remove('is-empty');
+    btnSave.disabled = false;
+  }
 
   // ========== Event Handlers ==========
   bgBrowse.addEventListener('click', () => fileInput.click());
@@ -110,11 +125,18 @@
 
   shadowOpacity.addEventListener('input', () => {
     shadowOpacityLabel.textContent = parseFloat(shadowOpacity.value).toFixed(2);
+    syncSliderFill();
     onParamChanged();
   });
 
+  // 滑杆左半段用强调色填满，读数即位置。
+  function syncSliderFill() {
+    shadowOpacity.style.setProperty('--p', shadowOpacity.value);
+  }
+
   // ========== Debounced param change ==========
   function onParamChanged() {
+    updateReadouts();
     if (updateTimer) clearTimeout(updateTimer);
     updateTimer = setTimeout(generatePreview, 200);
   }
@@ -147,7 +169,9 @@
     shadowOpacity.value = 0.15;
     shadowOpacity.disabled = true;
     shadowOpacityLabel.textContent = '0.15';
+    syncSliderFill();
     updateWidthHeightState();
+    updateReadouts();
     generatePreview();
   });
 
@@ -167,13 +191,20 @@
       return;
     }
 
+    if (!hasTitle()) {
+      isGenerating = false;
+      showEmptyState();
+      return;
+    }
+
+    hideEmptyState();
     setButtonsDisabled(true);
     loadingText.style.display = 'block';
 
     try {
       const result = await generateImage(
         w, h,
-        mainText.value || ' ',
+        mainText.value.trim(),
         secondLine.value || '',
         subTextEnabled.checked,
         shadowEnabled.checked,
@@ -188,14 +219,19 @@
     } finally {
       loadingText.style.display = 'none';
       setButtonsDisabled(false);
+      if (!hasTitle()) btnSave.disabled = true;
       isGenerating = false;
     }
   }
 
   // ========== Show Preview ==========
   function showPreview(img) {
-    const wrapperW = previewWrapper.clientWidth;
-    const wrapperH = previewWrapper.clientHeight;
+    // clientWidth 含内边距，画布要按内容盒缩放，才不会先算大再被 CSS 压小
+    const box = getComputedStyle(previewWrapper);
+    const padX = (parseFloat(box.paddingLeft) || 0) + (parseFloat(box.paddingRight) || 0);
+    const padY = (parseFloat(box.paddingTop) || 0) + (parseFloat(box.paddingBottom) || 0);
+    const wrapperW = previewWrapper.clientWidth - padX;
+    const wrapperH = previewWrapper.clientHeight - padY;
     if (wrapperW <= 0 || wrapperH <= 0) return;
 
     const scale = Math.min(wrapperW / img.width, wrapperH / img.height);
@@ -210,21 +246,49 @@
     ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(img, 0, 0, dispW, dispH);
 
-    scaleLabel.textContent = `缩放: ${(scale * 100).toFixed(1)}%`;
+    scaleLabel.textContent = (scale * 100).toFixed(1) + '%';
   }
 
   // ========== Show Error ==========
+  // 真的出错时（字体没加载、画布不可用），把原因折行写清楚，不居中截断。
   function showError(msg) {
-    const ctx = previewCanvas.getContext('2d');
+    hideEmptyState();
+    const font = '14px sans-serif';
+    const lines = wrapText(String(msg), 340, font);
+    const lineH = 22;
+    const height = Math.max(96, 74 + lines.length * lineH);
+
     previewCanvas.width = 400;
-    previewCanvas.height = 100;
-    ctx.fillStyle = '#0a0a0a';
-    ctx.fillRect(0, 0, 400, 100);
-    ctx.fillStyle = '#ff6666';
-    ctx.font = '14px sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText(`生成失败: ${msg}`, 200, 55);
-    scaleLabel.textContent = '缩放: --%';
+    previewCanvas.height = height;
+    const ctx = previewCanvas.getContext('2d');
+    ctx.fillStyle = '#161616';
+    ctx.fillRect(0, 0, 400, height);
+    ctx.font = font;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+    ctx.fillStyle = '#FFFA00';
+    ctx.fillText('生成失败', 30, 22);
+    ctx.fillStyle = '#EDEDED';
+    lines.forEach((line, i) => ctx.fillText(line, 30, 52 + i * lineH));
+    scaleLabel.textContent = '--';
+  }
+
+  function wrapText(text, maxWidth, font) {
+    const ctx = previewCanvas.getContext('2d');
+    ctx.font = font;
+    const lines = [];
+    let line = '';
+    for (const ch of text) {
+      const next = line + ch;
+      if (line && ctx.measureText(next).width > maxWidth) {
+        lines.push(line);
+        line = ch;
+      } else {
+        line = next;
+      }
+    }
+    if (line) lines.push(line);
+    return lines.slice(0, 6);
   }
 
   // ========== Save Image ==========
@@ -258,6 +322,7 @@
     btnSave.disabled = disabled;
     btnRefresh.disabled = disabled;
     btnReset.disabled = disabled;
+    btnSave.setAttribute('aria-busy', String(disabled));
   }
 
   // ========== Boot ==========

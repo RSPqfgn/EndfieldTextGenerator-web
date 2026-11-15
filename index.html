@@ -1,125 +1,159 @@
-<!DOCTYPE html>
+<!doctype html>
 <!--
   EndfieldTextGenerator-web — Web port of EndfieldTextGenerator
   Copyright (C) 2024 RSPqfgn
+  Licensed under GNU GPLv3. See <https://www.gnu.org/licenses/>.
 
-  This program is free software: you can redistribute it and/or modify
-  it under the terms of the GNU General Public License as published by
-  the Free Software Foundation, either version 3 of the License, or
-  (at your option) any later version.
-
-  This program is distributed in the hope that it will be useful,
-  but WITHOUT ANY WARRANTY; without even the implied warranty of
-  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-  GNU General Public License for more details.
-
-  You should have received a copy of the GNU General Public License
-  along with this program.  If not, see <https://www.gnu.org/licenses/>.
+  变体：标准（yellow / neutral / tight / grid / standard / calm）
+  页面类型：控制台（一个长时间开着的生成工具）
+  版式：顶部深色命令栏，左侧编号控制栏，右侧预览舞台；不做卡片网格。
 -->
-<html lang="zh-CN">
+<html lang="zh-CN" data-ef-accent="yellow" data-ef-paper="neutral" data-ef-cut="tight" data-ef-ground="grid" data-ef-density="standard" data-ef-motion="calm">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>终末地白色大字生成器</title>
+  <meta name="description" content="生成终末地风格白色大字的图片：设置画布、主标题与副标题，导出 PNG。">
+  <meta name="theme-color" content="#F4F4F2" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#191919" media="(prefers-color-scheme: dark)">
+  <script>
+    try {
+      var t = localStorage.getItem('theme');
+      if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+    } catch (e) {}
+  </script>
+  <link rel="preload" href="assets/fonts/Saira.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="stylesheet" href="css/endfield.css">
   <link rel="stylesheet" href="css/style.css">
   <link rel="icon" href="assets/icon.ico" type="image/x-icon">
 </head>
-<body class="theme-dark">
-  <div class="main-container">
-    <!-- Left Panel -->
-    <div class="left-panel">
-      <!-- Canvas Settings -->
-      <div class="panel-section">
-        <h3>画布设置</h3>
-        <div class="form-row">
-          <label>背景图片:</label>
-          <div class="bg-row">
-            <input type="text" id="bg-path" readonly placeholder="选择背景图片...">
-            <button class="btn-small" id="bg-browse">浏览</button>
-            <button class="btn-small" id="bg-clear">清除</button>
+<body class="ef ef-contours">
+  <div class="ef-tri" aria-hidden="true"><i></i><i></i><i></i></div>
+
+  <header class="ef-cmdbar">
+    <a class="brand" href="./">终末地白色大字</a>
+    <div class="util">
+      <span class="ef-field" id="readout-canvas">1920 × 1080</span>
+      <button class="ef-btn small theme-btn" type="button" id="btn-theme-toggle" data-theme-toggle>
+        <span class="theme-off">深色</span><span class="theme-on">浅色</span>
+      </button>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <!-- 控制栏 -->
+    <div class="controls">
+      <div class="controls-scroll">
+        <section class="ctl" aria-labelledby="sec-canvas">
+          <h2 class="ctl-head" id="sec-canvas">
+            <span class="ef-pair"><span class="ef-eyebrow">Canvas</span><span>画布</span></span>
+            <span class="ef-field">01</span>
+          </h2>
+          <div class="ef-form ctl-body">
+            <div class="field">
+              <span>背景图片</span>
+              <div class="bg-row">
+                <input type="text" id="bg-path" readonly placeholder="未选择">
+                <button class="ef-btn small" type="button" id="bg-browse">浏览</button>
+                <button class="ef-btn small" type="button" id="bg-clear">清除</button>
+              </div>
+              <small>载入后跟随图片尺寸。</small>
+            </div>
+            <div class="pair-2">
+              <label class="field"><span>宽度 <span class="unit">px</span></span>
+                <input type="number" id="canvas-width" value="1920" min="1" max="10000" inputmode="numeric">
+              </label>
+              <label class="field"><span>高度 <span class="unit">px</span></span>
+                <input type="number" id="canvas-height" value="1080" min="1" max="10000" inputmode="numeric">
+              </label>
+            </div>
           </div>
-        </div>
-        <div class="form-row">
-          <label>宽度:</label>
-          <input type="number" id="canvas-width" value="1920" min="1" max="10000">
-        </div>
-        <div class="form-row">
-          <label>高度:</label>
-          <input type="number" id="canvas-height" value="1080" min="1" max="10000">
-        </div>
+        </section>
+
+        <section class="ctl" aria-labelledby="sec-text">
+          <h2 class="ctl-head" id="sec-text">
+            <span class="ef-pair"><span class="ef-eyebrow">Text</span><span>文字</span></span>
+            <span class="ef-field">02</span>
+          </h2>
+          <div class="ef-form ctl-body">
+            <label class="field"><span>主标题</span>
+              <input type="text" id="main-text" value="主标题" placeholder="要生成的白色大字">
+            </label>
+            <label class="field"><span>第二行</span>
+              <input type="text" id="second-line" placeholder="可选">
+            </label>
+            <label class="ef-setting">
+              <span>
+                <b>萨卡兹文副标题</b>
+                <small>在主标题下方补一行萨卡兹字母</small>
+              </span>
+              <input class="ef-switch" type="checkbox" id="sub-text-enabled">
+            </label>
+          </div>
+        </section>
+
+        <section class="ctl" aria-labelledby="sec-shadow">
+          <h2 class="ctl-head" id="sec-shadow">
+            <span class="ef-pair"><span class="ef-eyebrow">Shadow</span><span>底影</span></span>
+            <span class="ef-field">03</span>
+          </h2>
+          <div class="ef-form ctl-body">
+            <label class="ef-setting">
+              <span>
+                <b>启用底影</b>
+                <small>压在亮背景上时，文字更清楚</small>
+              </span>
+              <input class="ef-switch" type="checkbox" id="shadow-enabled">
+            </label>
+            <div class="slider-row">
+              <label for="shadow-opacity">不透明度</label>
+              <input type="range" id="shadow-opacity" min="0" max="1" step="0.01" value="0.15" disabled>
+              <output class="ef-field" id="shadow-opacity-label" for="shadow-opacity">0.15</output>
+            </div>
+          </div>
+        </section>
+
+        <p class="colophon">
+          改版作者 <a href="https://github.com/RSPqfgn/" target="_blank" rel="noopener noreferrer">RSPqfgn</a>，
+          原作者 <a href="https://github.com/RXLX-CHINA" target="_blank" rel="noopener noreferrer">刃下狼血</a>。
+          项目地址 <a href="https://github.com/RSPqfgn/EndfieldTextGenerator-web" target="_blank" rel="noopener noreferrer">EndfieldTextGenerator-web</a>。
+          本程序基于 <a href="https://www.gnu.org/licenses/gpl-3.0.html" target="_blank" rel="noopener noreferrer">GNU GPLv3</a> 协议发布。
+        </p>
       </div>
 
-      <!-- Text Settings -->
-      <div class="panel-section">
-        <h3>文字设置</h3>
-        <div class="form-row">
-          <label>主标题:</label>
-          <input type="text" id="main-text" value="主标题">
+      <div class="controls-foot">
+        <div class="ef-actions">
+          <button class="ef-btn go" type="button" id="btn-save">保存图片</button>
+          <button class="ef-btn" type="button" id="btn-refresh">刷新</button>
+          <button class="ef-btn" type="button" id="btn-reset">重置</button>
         </div>
-        <div class="form-row">
-          <label>第二行:</label>
-          <input type="text" id="second-line" placeholder="(可选)">
-        </div>
-        <label class="toggle-row">
-          <input type="checkbox" id="sub-text-enabled">
-          <span class="toggle-track"></span>
-          添加萨卡兹文副标题
-        </label>
-      </div>
-
-      <!-- Shadow Effect -->
-      <div class="panel-section">
-        <h3>底影效果</h3>
-        <label class="toggle-row">
-          <input type="checkbox" id="shadow-enabled">
-          <span class="toggle-track"></span>
-          启用底影
-        </label>
-        <div class="slider-row">
-          <label>不透明度:</label>
-          <input type="range" id="shadow-opacity" min="0" max="1" step="0.01" value="0.15" disabled>
-          <span class="slider-value" id="shadow-opacity-label">0.15</span>
-        </div>
-      </div>
-
-      <!-- Action Buttons -->
-      <div class="panel-section">
-        <div class="button-row">
-          <button class="btn-action btn-primary" id="btn-save">保存图片</button>
-          <button class="btn-action" id="btn-refresh">刷新</button>
-          <button class="btn-action" id="btn-reset">重置</button>
-        </div>
-      </div>
-
-      <div class="copyright">
-        改版作者：RSPqfgn，原作者：刃下狼血<br>
-        本程序基于 <a href="https://www.gnu.org/licenses/gpl-3.0.html" target="_blank" style="color:inherit">GNU GPLv3</a> 协议发布
       </div>
     </div>
 
-    <!-- Right Panel (Preview) -->
-    <div class="right-panel">
-      <div class="preview-frame">
-        <div class="preview-header">
-          <h3>预览</h3>
-          <div class="preview-header-actions">
-            <button class="theme-toggle-btn" id="btn-theme-toggle" title="切换深色/浅色主题">
-              <span id="theme-toggle-icon">☀️</span>
-            </button>
-          </div>
+    <!-- 预览 -->
+    <section class="stage" aria-label="预览">
+      <header class="stage-head">
+        <span class="ef-pair"><span class="ef-eyebrow">Preview</span><span class="stage-title">预览</span></span>
+      </header>
+      <div class="stage-body" id="preview-wrapper">
+        <canvas class="preview-canvas" id="preview-canvas" aria-label="生成结果预览"></canvas>
+        <div class="stage-hint">
+          <span class="stage-hint-rule" aria-hidden="true"></span>
+          <p class="stage-hint-title">请输入主标题</p>
+          <p class="stage-hint-note">填入主标题后，这里会显示生成的白色大字。</p>
         </div>
-        <div class="preview-wrapper" id="preview-wrapper">
-          <div class="checkerboard-bg"></div>
-          <canvas class="preview-canvas" id="preview-canvas"></canvas>
-          <div class="scale-label" id="scale-label">缩放: --%</div>
-          <div class="loading-text" id="loading-text" style="display:none">生成中...</div>
-        </div>
+        <div class="loading-text" id="loading-text" style="display:none">生成中</div>
       </div>
-    </div>
-  </div>
+      <footer class="stage-foot">
+        <span class="stage-foot-label">显示比例</span>
+        <span class="ef-field" id="scale-label">--</span>
+      </footer>
+    </section>
+  </main>
 
   <script src="js/wubi.js"></script>
   <script src="js/backend.js"></script>
   <script src="js/app.js"></script>
+  <script src="js/theme.js"></script>
 </body>
 </html>
