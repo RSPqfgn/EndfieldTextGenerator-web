@@ -73,16 +73,25 @@ function isChineseChar(ch) {
 function measureChar(ctx, ch, fontStr) {
   ctx.font = fontStr;
   const m = ctx.measureText(ch);
-  const charWidth = m.actualBoundingBoxLeft + m.actualBoundingBoxRight;
+  // 与参考实现（PIL 的 draw.textbbox）保持同一语义：
+  //   水平盒 = min(0, 墨迹左) .. max(advance, 墨迹右)
+  // 即正常情况下按字体 advance 推进，只有墨迹越出 advance（如 A 的左负边距）才扩张。
+  // 原实现用墨迹宽（aBL + aBR）推进：汉字墨迹≈advance 只差 2~3px，
+  // 但拉丁字母（Novecento 左右各 ~19px 侧边距）和标点会被吃掉侧边距，
+  // 于是混排时「部分字挨得过紧、部分字又偏松」。
+  const inkLeft = -m.actualBoundingBoxLeft;
+  const inkRight = m.actualBoundingBoxRight;
+  const boxLeft = Math.min(0, inkLeft);
+  const boxRight = Math.max(m.width, inkRight);
   const ascent = m.actualBoundingBoxAscent;
   const descent = m.actualBoundingBoxDescent;
   return {
     width: m.width,
-    boxLeft: -m.actualBoundingBoxLeft,
-    boxTop: -m.actualBoundingBoxAscent,
-    boxRight: m.actualBoundingBoxRight,
-    boxBottom: m.actualBoundingBoxDescent,
-    charWidth,
+    boxLeft,
+    boxTop: -ascent,
+    boxRight,
+    boxBottom: descent,
+    charWidth: boxRight - boxLeft,
     ascent,
     descent,
   };
@@ -156,20 +165,6 @@ function createTextLayerExact(text, fontSize, spacingPx = 0, color = [255, 255, 
   return layer;
 }
 
-// Measure subtitle char using advance width for proper Sarkaz font kerning
-function measureSubtitleChar(ctx, ch, fontStr) {
-  ctx.font = fontStr;
-  const m = ctx.measureText(ch);
-  return {
-    width: m.width,
-    charWidth: m.width,
-    boxLeft: -m.actualBoundingBoxLeft,
-    boxTop: -m.actualBoundingBoxAscent,
-    boxRight: m.actualBoundingBoxRight,
-    boxBottom: m.actualBoundingBoxDescent,
-  };
-}
-
 // ==================== createSubtitleLayer ====================
 function createSubtitleLayer(paragraphs, fontSize, color = [255, 255, 255, 255],
   spacingPx = SUB_TEXT_SEP_PIXEL, fontPath = FONT_SUB_TEXT_PATH) {
@@ -195,7 +190,7 @@ function createSubtitleLayer(paragraphs, fontSize, color = [255, 255, 255, 255],
       let total = 0;
       const measures = [];
       for (const ch of line) {
-        const m = measureSubtitleChar(tCtx, ch, fontStr);
+        const m = measureChar(tCtx, ch, fontStr);
         measures.push(m);
         total += m.charWidth;
       }
