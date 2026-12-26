@@ -22,9 +22,21 @@ const wubiDict98 = (() => {
       if (dict) return dict;
       if (loading) return loading;
       loading = (async () => {
-        const resp = await fetch('wubi_98.json');
-        dict = await resp.json();
-        return dict;
+        const urls = typeof assetCandidates === 'function'
+          ? assetCandidates('wubi_98.json')
+          : ['wubi_98.json'];
+        let lastErr = null;
+        for (const url of urls) {
+          try {
+            const resp = await fetch(url);
+            if (!resp.ok) throw new Error('HTTP ' + resp.status);
+            dict = await resp.json();
+            return dict;
+          } catch (e) {
+            lastErr = e;
+          }
+        }
+        throw lastErr || new Error('五笔字库加载失败');
       })();
       return loading;
     },

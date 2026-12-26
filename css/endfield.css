@@ -5,6 +5,15 @@
    Light by default; dark with <html data-theme="dark">, or follows the system
    when <html> has no data-theme at all.
 
+   【可复用套件说明】
+   这是一个通用的终末地风味 UI 套件，不是本页面专用的样式表。
+   下面第 5 节之后的许多部件（records / ledger / spread / sheet / prose /
+   wordmark / ticker / head / panel / figs / rows / dial / topbar / tabbar /
+   rail / search / seg / progress / skeleton / dialog / drawer / toast /
+   table / bars 等）在当前页面里并没有用到——它们是为将来复用预留的。
+   想给新页面加终末地风格时，直接拿这些类名用即可，不必重写。
+   若只想保留本页用到的部分，删掉对应小节不影响现有界面。
+
    Read ../SKILL.md first. In short:
      - paper, ink and one yellow; yellow means "here" or "you can act on this"
      - cut corners on whatever can be pressed; hairlines, not boxes

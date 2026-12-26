@@ -11,18 +11,20 @@
 <html lang="zh-CN" data-ef-accent="yellow" data-ef-paper="neutral" data-ef-cut="tight" data-ef-ground="grid" data-ef-density="standard" data-ef-motion="calm">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>终末地白色大字生成器</title>
   <meta name="description" content="生成终末地风格白色大字的图片：设置画布、主标题与副标题，导出 PNG。">
   <meta name="theme-color" content="#F4F4F2" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#191919" media="(prefers-color-scheme: dark)">
+  <link rel="manifest" href="manifest.webmanifest">
   <script>
     try {
       var t = localStorage.getItem('theme');
       if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
     } catch (e) {}
   </script>
-  <link rel="preload" href="assets/fonts/Saira.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="preload" href="assets/fonts/web/Saira.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/fonts/web/NotoSansHans-Black-common.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="css/endfield.css">
   <link rel="stylesheet" href="css/style.css">
   <link rel="icon" href="assets/icon.ico" type="image/x-icon">
@@ -34,8 +36,9 @@
     <a class="brand" href="./">终末地白色大字</a>
     <div class="util">
       <span class="ef-field" id="readout-canvas">1920 × 1080</span>
-      <button class="ef-btn small theme-btn" type="button" id="btn-theme-toggle" data-theme-toggle>
-        <span class="theme-off">深色</span><span class="theme-on">浅色</span>
+      <button class="ef-btn small theme-btn icon-btn" type="button" id="btn-theme-toggle" data-theme-toggle title="切换主题" aria-label="切换主题">
+        <svg class="theme-off" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="3.1" fill="none" stroke-width="1.5"/><path d="M8 1.4v1.7M8 12.9v1.7M1.4 8h1.7M12.9 8h1.7M3.3 3.3l1.2 1.2M11.5 11.5l1.2 1.2M12.7 3.3l-1.2 1.2M4.5 11.5l-1.2 1.2" fill="none" stroke-width="1.5" stroke-linecap="round"/></svg>
+        <svg class="theme-on" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 1.8a6.2 6.2 0 1 0 7.6 7.6A5 5 0 0 1 6.6 1.8z" fill="none" stroke-width="1.5" stroke-linejoin="round"/></svg>
       </button>
     </div>
   </header>
@@ -43,22 +46,50 @@
   <main class="workspace">
     <!-- 控制栏 -->
     <div class="controls">
+      <div class="controls-tabs" role="tablist" aria-label="设置分类">
+        <button class="tab-btn is-active" type="button" role="tab" id="tab-canvas" data-tab="canvas" aria-selected="true">画布</button>
+        <button class="tab-btn" type="button" role="tab" id="tab-text" data-tab="text" aria-selected="false">文字</button>
+        <button class="tab-btn" type="button" role="tab" id="tab-fx" data-tab="fx" aria-selected="false">底影/重影</button>
+        <button class="tab-btn" type="button" role="tab" id="tab-sticker" data-tab="sticker" aria-selected="false">贴纸</button>
+        <button class="tab-btn" type="button" role="tab" id="tab-export" data-tab="export" aria-selected="false">导出</button>
+      </div>
       <div class="controls-scroll">
-        <section class="ctl" aria-labelledby="sec-canvas">
+        <section class="ctl" data-tab="canvas" aria-labelledby="sec-canvas">
           <h2 class="ctl-head" id="sec-canvas">
             <span class="ef-pair"><span class="ef-eyebrow">Canvas</span><span>画布</span></span>
             <span class="ef-field">01</span>
           </h2>
           <div class="ef-form ctl-body">
+            <label class="field"><span>尺寸模式</span>
+              <select id="size-mode">
+                <option value="auto">自动</option>
+                <option value="fixed">固定分辨率</option>
+              </select>
+            </label>
+            <small id="size-hint">自动模式：画布按文字或背景实际尺寸决定。</small>
+
             <div class="field">
               <span>背景图片</span>
               <div class="bg-row">
-                <input type="text" id="bg-path" readonly placeholder="未选择">
-                <button class="ef-btn small" type="button" id="bg-browse">浏览</button>
+                <button class="ef-btn small" type="button" id="bg-upload">上传图片</button>
                 <button class="ef-btn small" type="button" id="bg-clear">清除</button>
               </div>
-              <small>载入后跟随图片尺寸。</small>
+              <small id="bg-name">未选择</small>
             </div>
+
+            <label class="field" id="field-bg-fill"><span>背景填充</span>
+              <select id="bg-fill" disabled>
+                <option value="cover">裁切铺满</option>
+                <option value="contain">完整放入</option>
+                <option value="stretch">拉伸铺满</option>
+              </select>
+            </label>
+
+            <div class="field" id="field-presets">
+              <span>尺寸预设</span>
+              <div class="preset-row" id="preset-row"></div>
+            </div>
+
             <div class="pair-2">
               <label class="field"><span>宽度 <span class="unit">px</span></span>
                 <input type="number" id="canvas-width" value="1920" min="1" max="10000" inputmode="numeric">
@@ -70,7 +101,7 @@
           </div>
         </section>
 
-        <section class="ctl" aria-labelledby="sec-text">
+        <section class="ctl" data-tab="text" aria-labelledby="sec-text">
           <h2 class="ctl-head" id="sec-text">
             <span class="ef-pair"><span class="ef-eyebrow">Text</span><span>文字</span></span>
             <span class="ef-field">02</span>
@@ -82,6 +113,25 @@
             <label class="field"><span>第二行</span>
               <input type="text" id="second-line" placeholder="可选">
             </label>
+
+            <div class="field">
+              <span>文字颜色</span>
+              <div class="color-row">
+                <input type="color" id="text-color" value="#ffffff">
+                <span class="ef-field" id="text-color-hex">#FFFFFF</span>
+                <button class="ef-btn small reset-inline" type="button" id="btn-reset-color" title="重置文字颜色">重置</button>
+              </div>
+            </div>
+
+            <div class="field">
+              <span>文字位置</span>
+              <div class="inline-actions">
+                <button class="ef-btn small" type="button" id="btn-focus-text">移动/缩放文字</button>
+                <button class="ef-btn small" type="button" id="btn-reset-position" title="重置文字位置与缩放">重置文字位置</button>
+              </div>
+              <p class="field-note">在预览区拖动选框移动，拖角手柄缩放。</p>
+            </div>
+
             <label class="ef-setting">
               <span>
                 <b>萨卡兹文副标题</b>
@@ -92,7 +142,7 @@
           </div>
         </section>
 
-        <section class="ctl" aria-labelledby="sec-shadow">
+        <section class="ctl" data-tab="fx" aria-labelledby="sec-shadow">
           <h2 class="ctl-head" id="sec-shadow">
             <span class="ef-pair"><span class="ef-eyebrow">Shadow</span><span>底影</span></span>
             <span class="ef-field">03</span>
@@ -110,9 +160,99 @@
               <input type="range" id="shadow-opacity" min="0" max="1" step="0.01" value="0.15" disabled>
               <output class="ef-field" id="shadow-opacity-label" for="shadow-opacity">0.15</output>
             </div>
+            <div class="field">
+              <button class="ef-btn small" type="button" id="btn-reset-shadow">重置底影</button>
+            </div>
           </div>
         </section>
 
+        <section class="ctl" data-tab="fx" aria-labelledby="sec-echo">
+          <h2 class="ctl-head" id="sec-echo">
+            <span class="ef-pair"><span class="ef-eyebrow">Echo</span><span>重影</span></span>
+            <span class="ef-field">04</span>
+          </h2>
+          <div class="ef-form ctl-body">
+            <label class="ef-setting">
+              <span>
+                <b>启用重影</b>
+                <small>文字后方叠出错位描边</small>
+              </span>
+              <input class="ef-switch" type="checkbox" id="echo-enabled">
+            </label>
+            <div class="slider-row">
+              <label for="echo-offset">偏移</label>
+              <input type="range" id="echo-offset" min="0.002" max="0.06" step="0.001" value="0.01">
+              <output class="ef-field" id="echo-offset-label" for="echo-offset">1.0</output>
+            </div>
+            <div class="slider-row">
+              <label for="echo-layers">层数</label>
+              <input type="range" id="echo-layers" min="1" max="8" step="1" value="3">
+              <output class="ef-field" id="echo-layers-label" for="echo-layers">3</output>
+            </div>
+            <div class="slider-row">
+              <label for="echo-stroke">描边</label>
+              <input type="range" id="echo-stroke" min="0.001" max="0.02" step="0.0005" value="0.004">
+              <output class="ef-field" id="echo-stroke-label" for="echo-stroke">0.0040</output>
+            </div>
+            <div class="slider-row">
+              <label for="echo-alpha">浓度</label>
+              <input type="range" id="echo-alpha" min="0" max="1" step="0.01" value="0.6">
+              <output class="ef-field" id="echo-alpha-label" for="echo-alpha">0.60</output>
+            </div>
+            <div class="field">
+              <button class="ef-btn small" type="button" id="btn-reset-echo">重置重影</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="ctl" data-tab="sticker" aria-labelledby="sec-sticker">
+          <h2 class="ctl-head" id="sec-sticker">
+            <span class="ef-pair"><span class="ef-eyebrow">Sticker</span><span>贴纸</span></span>
+            <span class="ef-field">05</span>
+          </h2>
+          <div class="ef-form ctl-body">
+            <div class="bg-row">
+              <button class="ef-btn small icon-btn" type="button" id="sticker-upload" title="上传贴纸" aria-label="上传贴纸">
+                <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 11V4M4.8 7.2 8 4l3.2 3.2" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M3 11.6v.9A1.5 1.5 0 0 0 4.5 14h7a1.5 1.5 0 0 0 1.5-1.5v-.9" fill="none" stroke-width="1.5" stroke-linecap="round"/></svg>
+              </button>
+              <span class="field-note inline">上传贴纸</span>
+            </div>
+            <div class="sticker-list" id="sticker-list"></div>
+            <p class="field-note">支持 PNG 透明图；点击列表可选中，拖动列表项调整图层（越靠上越在上层）。选中后拖角缩放、拖顶部圆点旋转，Delete 删除。</p>
+          </div>
+        </section>
+
+        <section class="ctl" data-tab="export" aria-labelledby="sec-export">
+          <h2 class="ctl-head" id="sec-export">
+            <span class="ef-pair"><span class="ef-eyebrow">Export</span><span>导出</span></span>
+            <span class="ef-field">06</span>
+          </h2>
+          <div class="ef-form ctl-body">
+            <label class="field"><span>文件名</span>
+              <input type="text" id="export-name" placeholder="留空则按默认规则命名">
+            </label>
+            <label class="field"><span>导出倍率</span>
+              <select id="export-scale">
+                <option value="0.25">0.25× 极速</option>
+                <option value="0.5">0.5× 轻量</option>
+                <option value="1" selected>1× 原尺寸</option>
+                <option value="2">2× 高清</option>
+                <option value="3">3× 超清</option>
+              </select>
+            </label>
+            <div class="export-actions">
+              <button class="ef-btn go" type="button" id="btn-save">保存图片</button>
+              <button class="ef-btn" type="button" id="btn-copy">复制</button>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <div class="controls-foot">
+        <div class="ef-actions">
+          <button class="ef-btn" type="button" id="btn-refresh">刷新</button>
+          <button class="ef-btn" type="button" id="btn-reset">全部重置</button>
+        </div>
         <p class="colophon">
           改版作者 <a href="https://github.com/RSPqfgn/" target="_blank" rel="noopener noreferrer">RSPqfgn</a>，
           原作者 <a href="https://github.com/RXLX-CHINA" target="_blank" rel="noopener noreferrer">刃下狼血</a>。
@@ -120,39 +260,67 @@
           本程序基于 <a href="https://www.gnu.org/licenses/gpl-3.0.html" target="_blank" rel="noopener noreferrer">GNU GPLv3</a> 协议发布。
         </p>
       </div>
-
-      <div class="controls-foot">
-        <div class="ef-actions">
-          <button class="ef-btn go" type="button" id="btn-save">保存图片</button>
-          <button class="ef-btn" type="button" id="btn-refresh">刷新</button>
-          <button class="ef-btn" type="button" id="btn-reset">重置</button>
-        </div>
-      </div>
     </div>
 
     <!-- 预览 -->
     <section class="stage" aria-label="预览">
       <header class="stage-head">
         <span class="ef-pair"><span class="ef-eyebrow">Preview</span><span class="stage-title">预览</span></span>
+        <div class="stage-tools">
+          <button class="ef-btn small icon-btn" type="button" id="btn-zoom-reset" title="复位缩放" aria-label="复位缩放">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3.2v9.6M3.2 8h9.6" stroke-width="1.6" stroke-linecap="round" transform="rotate(45 8 8)" opacity="0"/><path d="M2.6 8a5.4 5.4 0 1 1 1.6 3.8" fill="none" stroke-width="1.5" stroke-linecap="round"/><path d="M2.2 5.4v3h3" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+          <button class="ef-btn small icon-btn" type="button" id="btn-fullscreen" title="全屏查看" aria-label="全屏查看">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.6 6V2.6H6M10 2.6h3.4V6M13.4 10v3.4H10M6 13.4H2.6V10" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+        </div>
       </header>
       <div class="stage-body" id="preview-wrapper">
         <canvas class="preview-canvas" id="preview-canvas" aria-label="生成结果预览"></canvas>
+        <div class="overlay" id="overlay"></div>
         <div class="stage-hint">
           <span class="stage-hint-rule" aria-hidden="true"></span>
           <p class="stage-hint-title">请输入主标题</p>
           <p class="stage-hint-note">填入主标题后，这里会显示生成的白色大字。</p>
         </div>
-        <div class="loading-text" id="loading-text" style="display:none">生成中</div>
+        <div class="loading-text" id="loading-text" style="display:none">
+          正在加载资源<span class="loading-detail" id="loading-detail"></span>
+        </div>
+        <div class="block-overlay" id="block-overlay" hidden>
+          <p class="block-message" id="block-message">资源加载失败。</p>
+          <button class="ef-btn go" type="button" id="block-reload">刷新页面</button>
+        </div>
       </div>
       <footer class="stage-foot">
-        <span class="stage-foot-label">显示比例</span>
+        <input type="range" class="zoom-slider" id="zoom-slider" min="0" max="100" step="0.1" value="0"
+               aria-label="画布缩放" title="画布缩放">
         <span class="ef-field" id="scale-label">--</span>
       </footer>
     </section>
   </main>
 
+  <dialog class="fullscreen-view" id="fullscreen-view">
+    <button class="fullscreen-close" type="button" id="fullscreen-close" title="关闭全屏预览" aria-label="关闭全屏预览">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.4 3.4l9.2 9.2M12.6 3.4l-9.2 9.2" fill="none" stroke-width="1.7" stroke-linecap="round"/></svg>
+    </button>
+    <img id="fullscreen-img" alt="生成结果全屏预览">
+  </dialog>
+
+  <!-- 全部重置确认框 -->
+  <dialog class="confirm-dialog" id="confirm-reset" aria-labelledby="confirm-reset-title">
+    <h2 id="confirm-reset-title">全部重置？</h2>
+    <p>将清空当前所有设置、贴纸和背景图，并恢复到初始状态。此操作不可撤销。</p>
+    <div class="confirm-actions">
+      <button class="ef-btn" type="button" id="confirm-reset-cancel">取消</button>
+      <button class="ef-btn go" type="button" id="confirm-reset-ok">确定重置</button>
+    </div>
+  </dialog>
+
+  <script src="js/mirrors.js"></script>
   <script src="js/wubi.js"></script>
+  <script src="js/state.js"></script>
   <script src="js/backend.js"></script>
+  <script src="js/canvas-view.js"></script>
   <script src="js/app.js"></script>
   <script src="js/theme.js"></script>
 </body>

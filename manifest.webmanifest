@@ -1,0 +1,18 @@
+{
+  "name": "终末地白色大字生成器",
+  "short_name": "终末地大字",
+  "description": "生成终末地风格白色大字的图片",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#191919",
+  "theme_color": "#fffa00",
+  "lang": "zh-CN",
+  "icons": [
+    {
+      "src": "assets/icon.ico",
+      "sizes": "any",
+      "type": "image/x-icon"
+    }
+  ]
+}
