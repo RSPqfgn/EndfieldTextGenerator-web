@@ -1,2 +1,3 @@
-# 本地验收截图（.preview 由无头浏览器生成，不进入仓库）
 .preview/
+.dsh-super-code/
+.gitignore
